@@ -1,0 +1,307 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Authenticated evaluator or examinee profile.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth user UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User display name.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "description": "Verified user email address.",
+          "minLength": 3,
+          "maxLength": 200
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Account registration timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last profile update timestamp."
+        }
+      },
+      "required": ["uid", "displayName", "email", "createdAt", "updatedAt"]
+    },
+    "Examinee": {
+      "title": "Examinee",
+      "description": "Persistent examinee profile automatically saved and updated for every evaluated subject.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Document ID matching path variable.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "normalizedKey": {
+          "type": "string",
+          "description": "Normalized alphanumeric key identifying the examinee.",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[a-z0-9_\\-]+$"
+        },
+        "candidateName": {
+          "type": "string",
+          "description": "Full name or dossier ID of the examinee.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "candidateAge": {
+          "type": "integer",
+          "description": "Most recent recorded age in years (6 to 99)."
+        },
+        "sessionsCount": {
+          "type": "integer",
+          "description": "Total completed test sessions linked to this examinee."
+        },
+        "lastEstimatedIQ": {
+          "type": "integer",
+          "description": "Most recent calculated deviation IQ (55 to 155)."
+        },
+        "lastPercentile": {
+          "type": "integer",
+          "description": "Most recent Montevideo percentile (1 to 99)."
+        },
+        "lastClassification": {
+          "type": "string",
+          "description": "Most recent Raven Rank and diagnostic classification.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "lastSessionId": {
+          "type": "string",
+          "description": "Document ID of the most recent test session.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server-validated creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server-validated last evaluation update timestamp."
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "normalizedKey",
+        "candidateName",
+        "candidateAge",
+        "sessionsCount",
+        "lastEstimatedIQ",
+        "lastPercentile",
+        "lastClassification",
+        "lastSessionId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TestSession": {
+      "title": "TestSession",
+      "description": "Completed Raven Progressive Matrices test capture with item selections, internal total duration, calculated IQ, and editable narrative report.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "examineeId": {
+          "type": "string",
+          "description": "Parent examinee document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "candidateName": {
+          "type": "string",
+          "description": "Name or anonymized ID of the person evaluated.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "candidateAge": {
+          "type": "integer",
+          "description": "Age in years (6 to 99) used for normative percentile lookup."
+        },
+        "educationLevel": {
+          "type": "string",
+          "description": "Optional educational attainment of the examinee.",
+          "minLength": 0,
+          "maxLength": 80
+        },
+        "evaluationPurpose": {
+          "type": "string",
+          "enum": ["clinico", "educativo", "laboral"],
+          "description": "Purpose of the assessment: clinical, educational, or occupational selection."
+        },
+        "evaluatorNotes": {
+          "type": "string",
+          "description": "Optional clinical or testing environment notes.",
+          "minLength": 0,
+          "maxLength": 500
+        },
+        "narrativeReport": {
+          "type": "string",
+          "description": "Editable complete psychometric narrative report in Spanish.",
+          "minLength": 0,
+          "maxLength": 8000
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["full_60", "quick_20"],
+          "description": "Assessment modality: full 60-item SPM or quick 20-item screener."
+        },
+        "normId": {
+          "type": "string",
+          "enum": ["adultos_uba", "montevideo_v7"],
+          "description": "Selected normative standard: age-stratified adult norms (adultos_uba) or Montevideo Table VII (montevideo_v7)."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["completed"],
+          "description": "Terminal session state."
+        },
+        "rawScore": {
+          "type": "integer",
+          "description": "Total correct answers."
+        },
+        "totalItems": {
+          "type": "integer",
+          "description": "Total items presented (20 or 60)."
+        },
+        "estimatedIQ": {
+          "type": "integer",
+          "description": "Estimated deviation IQ (mean 100, SD 15)."
+        },
+        "percentile": {
+          "type": "integer",
+          "description": "Age-adjusted percentile rank (1 to 99)."
+        },
+        "classification": {
+          "type": "string",
+          "description": "Psychometric intelligence classification band.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "consistencyValid": {
+          "type": "boolean",
+          "description": "Whether series A-E scores fall within expected Raven discrepancy tolerance."
+        },
+        "seriesScores": {
+          "type": "object",
+          "description": "Correct count per series A, B, C, D, and E."
+        },
+        "totalDurationMs": {
+          "type": "integer",
+          "description": "Total active test duration in milliseconds measured internally."
+        },
+        "selections": {
+          "type": "array",
+          "description": "Captured item-by-item user selections, correctness, and response latencies (max 60)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server-validated creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server-validated last report/notes update timestamp."
+        }
+      },
+      "required": [
+        "userId",
+        "examineeId",
+        "candidateName",
+        "candidateAge",
+        "evaluatorNotes",
+        "narrativeReport",
+        "mode",
+        "status",
+        "rawScore",
+        "totalItems",
+        "estimatedIQ",
+        "percentile",
+        "classification",
+        "consistencyValid",
+        "seriesScores",
+        "totalDurationMs",
+        "selections",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Trusted administrator access marker.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 200
+        },
+        "grantedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "grantedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "Authenticated user profiles isolated by owner UID."
+    },
+    "/examinees/{examineeId}": {
+      "schema": { "$ref": "#/entities/Examinee" },
+      "description": "Persistent directory of every evaluated examinee linked to their owner evaluator."
+    },
+    "/testSessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/TestSession" },
+      "description": "Captured Raven Progressive Matrices sessions containing item selections, internal duration, calculated scores, and editable clinical reports."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Administrator registry for clinical database audit access."
+    }
+  }
+}

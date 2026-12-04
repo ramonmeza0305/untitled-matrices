@@ -1,0 +1,6 @@
+{
+  "name": "Raven Digital",
+  "description": "Test digital de Matrices Progresivas de Raven para evaluar el cociente intelectual (CI) no verbal y almacenar las capturas de sesión en Firebase Firestore.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

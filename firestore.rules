@@ -1,0 +1,252 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Hardened Primitives ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'ramonmeza030523@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUser(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidExaminee(data, examineeId) {
+      return data.keys().hasAll([
+          'id', 'userId', 'normalizedKey', 'candidateName', 'candidateAge',
+          'sessionsCount', 'lastEstimatedIQ', 'lastPercentile',
+          'lastClassification', 'lastSessionId', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'userId', 'normalizedKey', 'candidateName', 'candidateAge',
+          'sessionsCount', 'lastEstimatedIQ', 'lastPercentile',
+          'lastClassification', 'lastSessionId', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == examineeId
+        && isValidId(data.userId)
+        && (data.userId == request.auth.uid || isAdmin())
+        && data.normalizedKey is string && data.normalizedKey.size() >= 1 && data.normalizedKey.size() <= 120
+        && data.normalizedKey.matches('^[a-z0-9_\\-]+$')
+        && data.candidateName is string && data.candidateName.size() >= 1 && data.candidateName.size() <= 120
+        && data.candidateAge is int && data.candidateAge >= 6 && data.candidateAge <= 99
+        && data.sessionsCount is int && data.sessionsCount >= 1 && data.sessionsCount <= 10000
+        && data.lastEstimatedIQ is int && data.lastEstimatedIQ >= 55 && data.lastEstimatedIQ <= 155
+        && data.lastPercentile is int && data.lastPercentile >= 1 && data.lastPercentile <= 99
+        && data.lastClassification is string && data.lastClassification.size() >= 1 && data.lastClassification.size() <= 80
+        && isValidId(data.lastSessionId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSeriesScores(scores) {
+      return scores is map
+        && scores.keys().hasAll(['A', 'B', 'C', 'D', 'E'])
+        && scores.keys().hasOnly(['A', 'B', 'C', 'D', 'E'])
+        && scores.A is int && scores.A >= 0 && scores.A <= 12
+        && scores.B is int && scores.B >= 0 && scores.B <= 12
+        && scores.C is int && scores.C >= 0 && scores.C <= 12
+        && scores.D is int && scores.D >= 0 && scores.D <= 12
+        && scores.E is int && scores.E >= 0 && scores.E <= 12;
+    }
+
+    function isValidSelectionItem(item) {
+      return item is map
+        && item.keys().hasAll(['itemId', 'series', 'itemNumber', 'selectedOption', 'correctOption', 'isCorrect', 'responseTimeMs'])
+        && item.keys().hasOnly(['itemId', 'series', 'itemNumber', 'selectedOption', 'correctOption', 'isCorrect', 'responseTimeMs', 'timedOut'])
+        && item.itemId is string && item.itemId.size() >= 1 && item.itemId.size() <= 32
+        && item.series in ['A', 'B', 'C', 'D', 'E']
+        && item.itemNumber is int && item.itemNumber >= 1 && item.itemNumber <= 60
+        && item.selectedOption is int && item.selectedOption >= 0 && item.selectedOption <= 8
+        && item.correctOption is int && item.correctOption >= 1 && item.correctOption <= 8
+        && item.isCorrect is bool
+        && item.responseTimeMs is int && item.responseTimeMs >= 0 && item.responseTimeMs <= 3600000
+        && (!('timedOut' in item) || item.timedOut is bool);
+    }
+
+    function isValidTestSession(data) {
+      return data.keys().hasAll([
+          'userId', 'candidateName', 'candidateAge', 'evaluatorNotes',
+          'mode', 'status', 'rawScore', 'totalItems', 'estimatedIQ',
+          'percentile', 'classification', 'consistencyValid', 'seriesScores',
+          'totalDurationMs', 'selections', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'examineeId', 'candidateName', 'candidateAge',
+          'educationLevel', 'evaluationPurpose', 'evaluatorNotes',
+          'narrativeReport', 'mode', 'normId', 'status', 'rawScore', 'totalItems', 'estimatedIQ',
+          'percentile', 'classification', 'consistencyValid', 'seriesScores',
+          'totalDurationMs', 'perItemTimeLimitSec', 'totalTimeLimitSec',
+          'timedOutCount', 'endedByTimeout', 'selections', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.userId)
+        && (data.userId == request.auth.uid || isAdmin())
+        && (!('examineeId' in data) || isValidId(data.examineeId))
+        && data.candidateName is string && data.candidateName.size() >= 1 && data.candidateName.size() <= 120
+        && data.candidateAge is int && data.candidateAge >= 6 && data.candidateAge <= 99
+        && (!('educationLevel' in data) || (data.educationLevel is string && data.educationLevel.size() <= 80))
+        && (!('evaluationPurpose' in data) || data.evaluationPurpose in ['clinico', 'educativo', 'laboral'])
+        && data.evaluatorNotes is string && data.evaluatorNotes.size() <= 500
+        && (!('narrativeReport' in data) || (data.narrativeReport is string && data.narrativeReport.size() <= 12000))
+        && data.mode in ['full_60', 'quick_20']
+        && (!('normId' in data) || data.normId in ['adultos_uba', 'montevideo_v7'])
+        && data.status == 'completed'
+        && data.totalItems in [20, 60]
+        && ((data.mode == 'full_60' && data.totalItems == 60) || (data.mode == 'quick_20' && data.totalItems == 20))
+        && data.rawScore is int && data.rawScore >= 0 && data.rawScore <= data.totalItems
+        && data.estimatedIQ is int && data.estimatedIQ >= 55 && data.estimatedIQ <= 155
+        && data.percentile is int && data.percentile >= 1 && data.percentile <= 99
+        && data.classification is string && data.classification.size() >= 1 && data.classification.size() <= 80
+        && data.consistencyValid is bool
+        && isValidSeriesScores(data.seriesScores)
+        && data.totalDurationMs is int && data.totalDurationMs >= 0 && data.totalDurationMs <= 86400000
+        && (!('perItemTimeLimitSec' in data) || (data.perItemTimeLimitSec is int && data.perItemTimeLimitSec >= 0 && data.perItemTimeLimitSec <= 3600))
+        && (!('totalTimeLimitSec' in data) || (data.totalTimeLimitSec is int && data.totalTimeLimitSec >= 0 && data.totalTimeLimitSec <= 86400))
+        && (!('timedOutCount' in data) || (data.timedOutCount is int && data.timedOutCount >= 0 && data.timedOutCount <= 60))
+        && (!('endedByTimeout' in data) || data.endedByTimeout is bool)
+        && data.selections is list
+        && data.selections.size() == data.totalItems
+        && data.selections.size() <= 60
+        && data.selections.size() > 0
+        && isValidSelectionItem(data.selections[0])
+        && data.createdAt is timestamp
+        && (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    function hasRequiredV2SessionFields(data) {
+      return data.keys().hasAll([
+        'examineeId', 'narrativeReport', 'updatedAt'
+      ]);
+    }
+
+    // --- Collection: /users/{userId} ---
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isSignedIn() && (existing().uid == request.auth.uid || isBootstrappedAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUser(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUser(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    // --- Collection: /examinees/{examineeId} ---
+    match /examinees/{examineeId} {
+      allow get: if isValidId(examineeId) && isSignedIn() && (
+        (resource == null && examineeId.matches('^' + request.auth.uid + '_[a-z0-9_\\-]+$'))
+        || (resource != null && (existing().userId == request.auth.uid || isAdmin()))
+      );
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isBootstrappedAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(examineeId)
+        && isValidExaminee(incoming(), examineeId)
+        && incoming().userId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(examineeId)
+        && isValidExaminee(incoming(), examineeId)
+        && (existing().userId == request.auth.uid || isAdmin())
+        && incoming().id == existing().id
+        && incoming().userId == existing().userId
+        && incoming().normalizedKey == existing().normalizedKey
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'candidateName', 'candidateAge', 'sessionsCount',
+          'lastEstimatedIQ', 'lastPercentile', 'lastClassification',
+          'lastSessionId', 'updatedAt'
+        ]);
+      allow delete: if isVerifiedUser()
+        && isValidId(examineeId)
+        && (existing().userId == request.auth.uid || isAdmin());
+    }
+
+    // --- Collection: /testSessions/{sessionId} ---
+    match /testSessions/{sessionId} {
+      allow get: if isValidId(sessionId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isBootstrappedAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(sessionId)
+        && isValidTestSession(incoming())
+        && hasRequiredV2SessionFields(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/examinees/$(incoming().examineeId))
+        && get(/databases/$(database)/documents/examinees/$(incoming().examineeId)).data.userId == request.auth.uid;
+      allow update: if isVerifiedUser()
+        && isValidId(sessionId)
+        && isValidTestSession(incoming())
+        && (existing().userId == request.auth.uid || isAdmin())
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['evaluatorNotes', 'narrativeReport', 'updatedAt']);
+      allow delete: if isVerifiedUser()
+        && isValidId(sessionId)
+        && (existing().userId == request.auth.uid || isAdmin());
+    }
+
+    // --- Collection: /admins/{userId} ---
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isBootstrappedAdmin();
+      allow create, update, delete: if false;
+    }
+  }
+}
